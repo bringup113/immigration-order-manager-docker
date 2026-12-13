@@ -1,0 +1,73 @@
+{
+  "name": "immigration-order-manager",
+  "version": "1.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "build:docker": "DEPLOY_TARGET=docker next build --webpack",
+    "start:docker": "APP_DEPLOYMENT=docker node .next/standalone/server.js",
+    "start": "next start",
+    "docker:prepare": "node scripts/prepare-docker-env.mjs",
+    "mrz:sidecar:bench": "node scripts/benchmark-mrz-sidecar.mjs",
+    "test": "npm run lint && npm run build:docker && npm run test:unit",
+    "test:unit": "node --test tests/permissions.test.mjs tests/order-action-policy.test.mjs tests/data-resource-policy.test.mjs tests/audit-coverage.test.mjs tests/cash-calculation.test.mjs tests/cash-plan-description.test.mjs tests/order-template-dates.test.mjs tests/order-sort.test.mjs tests/file-streaming.test.mjs tests/mrz-parser.test.mjs tests/mobile-foundation.test.mjs tests/database-observability.test.mjs tests/brand-icon.test.mjs",
+    "test:integration": "node scripts/require-integration-env.mjs && node --test --test-concurrency=1 tests/docker-smoke.test.mjs tests/postgres-constraints.test.mjs tests/low-resource.integration.test.mjs tests/current-source.integration.test.mjs tests/dashboard-reminders.integration.test.mjs tests/order-sort.integration.test.mjs",
+    "test:mrz-transfer": "node --test --test-concurrency=1 tests/mrz-transfer.integration.test.mjs",
+    "test:browser": "node tests/search-refresh.browser.cjs",
+    "test:browser:current": "node tests/current-source.browser.cjs",
+    "test:browser:reminders": "node tests/dashboard-reminders.browser.cjs && node tests/dashboard-switch.browser.cjs",
+    "test:browser:mobile": "node tests/mobile-read.browser.cjs",
+    "test:browser:mobile:real": "node tests/mobile-real.browser.cjs",
+    "test:backup": "node --test tests/backup-scripts.test.mjs tests/file-integrity-script.test.mjs",
+    "test:prepare": "node --test tests/prepare-docker-env.test.mjs",
+    "files:check": "node scripts/check-file-integrity.mjs",
+    "files:hash-backfill": "node scripts/backfill-file-checksums.mjs",
+    "deployment:verify": "./scripts/verify-deployment-security.sh",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern public/ocr --ignore-pattern public/pdf"
+  },
+  "dependencies": {
+    "busboy": "1.6.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cmdk": "^1.1.1",
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.31.0",
+    "mrz": "^5.0.2",
+    "next": "16.3.8",
+    "next-themes": "^0.4.6",
+    "pdfjs-dist": "^6.3.289",
+    "pg": "^8.23.0",
+    "pinyin-pro": "3.27.0",
+    "qrcode": "^1.5.4",
+    "radix-ui": "^1.6.7",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "sharp": "0.35.4",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "3.6.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/busboy": "^1.5.4",
+    "@types/node": "22.19.19",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.3.8",
+    "tailwindcss": "4.2.1",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "nanoid": "^3.3.18"
+  },
+  "type": "module",
+  "displayName": "MIGRA 移民订单管理系统"
+}
