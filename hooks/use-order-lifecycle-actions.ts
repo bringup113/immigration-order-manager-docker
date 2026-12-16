@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { orderStatusLabel, type Row } from "@/components/order-detail-ui";
+import { useState } from "react";
+import { orderStatusLabel } from "@/components/order-detail-ui";
 import type {
   ClosureDraft,
   OrderDetailConfirmation,
@@ -26,62 +26,12 @@ export function useOrderLifecycleActions({
   setMessage,
   askConfirmation,
 }: UseOrderLifecycleActionsOptions) {
-  const [orderNotes, setOrderNotes] = useState("");
-  const [notesNotice, setNotesNotice] = useState("");
-  const [signedAt, setSignedAt] = useState("");
-  const [signedDateNotice, setSignedDateNotice] = useState("");
   const [closure, setClosure] = useState<ClosureDraft>({
     closedOn: today(),
     result: "办理完成",
     notes: "",
     reason: "",
   });
-  const savedDrafts = useRef<{ notes: string; date: string } | null>(null);
-
-  const syncOrderDrafts = useCallback((order: Row) => {
-    const previous = savedDrafts.current;
-    const nextDrafts = {
-      notes: String(order.notes || ""),
-      date: String(order.signed_at || ""),
-    };
-    setOrderNotes((current) =>
-      !previous || current === previous.notes ? nextDrafts.notes : current,
-    );
-    setSignedAt((current) =>
-      !previous || current === previous.date ? nextDrafts.date : current,
-    );
-    savedDrafts.current = nextDrafts;
-  }, []);
-
-  function changeOrderNotes(value: string) {
-    setOrderNotes(value);
-    setNotesNotice("");
-  }
-
-  function changeSignedAt(value: string) {
-    setSignedAt(value);
-    setSignedDateNotice("");
-  }
-
-  async function saveOrderNotes() {
-    setNotesNotice("");
-    try {
-      await act({ action: "updateNotes", notes: orderNotes });
-      setNotesNotice("订单备注已保存。");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : "备注保存失败");
-    }
-  }
-
-  async function saveSignedAt() {
-    setSignedDateNotice("");
-    try {
-      await act({ action: "updateSignedAt", signedAt });
-      setSignedDateNotice("签订日期已保存。");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : "签订日期保存失败");
-    }
-  }
 
   function updateOrderStatus(status: string) {
     const current = String(data?.order.status || "");
@@ -150,17 +100,8 @@ export function useOrderLifecycleActions({
   }
 
   return {
-    orderNotes,
-    notesNotice,
-    signedAt,
-    signedDateNotice,
     closure,
     setClosure,
-    syncOrderDrafts,
-    changeOrderNotes,
-    changeSignedAt,
-    saveOrderNotes,
-    saveSignedAt,
     updateOrderStatus,
     openClosure,
     saveClosure,

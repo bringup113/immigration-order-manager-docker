@@ -175,6 +175,57 @@ test(
           body: JSON.stringify(body),
         });
 
+      const get = async (path) => {
+        const response = await fetch(baseUrl + path, { headers: { cookie } });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const detailPath = `/api/orders/${minimalOrder.orderNo}?section=workflow`;
+      await db.query("UPDATE agents SET active=0 WHERE id=$1", [agentId]);
+      const original = (await get(detailPath)).order;
+      assert.equal(original.agent_name, agentId);
+      const choices = await get("/api/data/catalogs?only=agents");
+      assert.ok(choices.some((item) => item.id === "agt_company_direct"));
+      assert.ok(!choices.some((item) => item.id === agentId));
+      const editAgent = (id, version = original.version) =>
+        change({ action: "updateAgent", agentId: id, expectedVersion: version });
+      for (const id of ["", agentId, "absent_agent"]) {
+        assert.equal((await editAgent(id)).status, 400);
+      }
+      const settings = {
+        action: "updateSettings", agentId: "agt_company_direct", signedAt: "2026-09-19",
+        notes: "统一保存", expectedVersion: original.version,
+      };
+      assert.equal((await change({ ...settings, signedAt: "2026-02-30" })).status, 400);
+      const unchanged = (await get(detailPath)).order;
+      assert.equal(unchanged.version, original.version);
+      assert.equal(unchanged.agent_id, agentId);
+      assert.equal(unchanged.notes, original.notes);
+      assert.equal((await change(settings)).status, 200);
+      await db.query("UPDATE agents SET active=1 WHERE id=$1", [agentId]);
+      assert.equal((await editAgent(agentId)).status, 409);
+      const updated = (await get(detailPath)).order;
+      assert.equal(updated.agent_name, "公司直营");
+      assert.equal(updated.signed_at, settings.signedAt);
+      assert.equal(updated.notes, settings.notes);
+      assert.equal(updated.order_no, original.order_no);
+      assert.equal(Number(updated.version), Number(original.version) + 1);
+      const audit = await db.query(
+        "SELECT changes_json::jsonb AS changes FROM audit_logs WHERE entity_id=$1 AND action='ORDER_UPDATESETTINGS' AND result='SUCCESS'",
+        [minimalOrder.orderNo],
+      );
+      assert.equal(audit.rows[0].changes.before.order.agent_id, agentId);
+      assert.equal(audit.rows[0].changes.after.order.agent_name, "公司直营");
+      const previousOrders = await get(`/api/data/orders?agentId=${agentId}`);
+      assert.ok(!previousOrders.rows.some((item) => item.order_no === original.order_no));
+      const searchPath = "/api/data/search?q=" + encodeURIComponent(original.order_no + "+公司直营");
+      let hits = await get(searchPath);
+      for (let retry = 0; hits.indexing && retry < 80; retry++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        hits = await get(searchPath);
+      }
+      assert.ok(hits.orders.some((item) => item.order_no === original.order_no));
+
       const started = await change({ action: "status", status: "ACTIVE" });
       assert.equal(started.status, 200, await started.text());
       assert.equal(

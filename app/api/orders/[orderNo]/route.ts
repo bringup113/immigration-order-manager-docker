@@ -51,6 +51,7 @@ import {
   getOrderActionPolicy,
   orderActionAuditCode,
 } from "@/lib/order-action-policy";
+import { updateOrderSettings } from "@/lib/order-settings";
 import { registerRefund } from "@/lib/order-refunds";
 import { readOrderActionSnapshot } from "@/lib/order-action-audit";
 import { deleteOrderMaterial, saveOrderMaterial } from "@/lib/order-materials";
@@ -143,21 +144,15 @@ async function handlePost(
       }
       const id = String(order.id);
       const now = nowIso();
-      if (action === "assignOwner") {
-        const ownerUserId = textValue(body, "ownerUserId");
-        const owner = ownerUserId
-          ? await db
-              .prepare("SELECT id FROM users WHERE id=? AND active=1")
-              .bind(ownerUserId)
-              .first()
-          : null;
-        if (!owner) throw new DomainError("订单负责人不存在或已停用。", 404);
-        await db
-          .prepare(
-            "UPDATE orders SET owner_user_id=?,version=version+1,updated_at=? WHERE id=?",
-          )
-          .bind(ownerUserId, now, id)
-          .run();
+      // Older clients can still submit single fields, limited to the original action.
+      const settings = action === "updateSettings" ? body
+        : action === "assignOwner" ? { ownerUserId: body.ownerUserId }
+        : action === "updateAgent" ? { agentId: body.agentId }
+        : action === "updateSignedAt" ? { signedAt: body.signedAt }
+        : action === "updateNotes" ? { notes: body.notes }
+        : null;
+      if (settings) {
+        await updateOrderSettings(db, id, settings, hasPermission(mutationAuth.user!, "orders.assign"), now);
         return NextResponse.json({ ok: true });
       }
       if (action === "saveTask") {
@@ -315,25 +310,6 @@ async function handlePost(
           mutationAuth.user!.id,
         );
         await ensureActiveOrderHasCurrentStep(db, id);
-        return NextResponse.json({ ok: true });
-      }
-      if (action === "updateNotes") {
-        await db
-          .prepare(
-            "UPDATE orders SET notes=?,version=version+1,updated_at=? WHERE id=?",
-          )
-          .bind(textValue(body, "notes") || null, now, id)
-          .run();
-        return NextResponse.json({ ok: true });
-      }
-      if (action === "updateSignedAt") {
-        const signedAt = dateField(body, "signedAt", "签订日期", true)!;
-        await db
-          .prepare(
-            "UPDATE orders SET signed_at=?,version=version+1,updated_at=? WHERE id=?",
-          )
-          .bind(signedAt, now, id)
-          .run();
         return NextResponse.json({ ok: true });
       }
       if (action === "updateApplicant") {

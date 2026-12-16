@@ -648,6 +648,11 @@ test("OWN scope isolates every order surface and tasks complete their full lifec
     assert.equal((await assign(ownerId, 2)).status, 200);
 
     const ownCookie = await loginAs(userName, userPassword);
+    const forbiddenAssignment = await fetch(baseUrl + "/api/orders/" + encodeURIComponent(ownOrderNo), {
+      method: "POST", headers: { cookie: ownCookie, "content-type": "application/json" },
+      body: JSON.stringify({ action: "updateSettings", ownerUserId: ownerId, notes: "不可越权转交" }),
+    });
+    assert.equal(forbiddenAssignment.status, 403);
     await database.query(`INSERT INTO order_progress(id,order_id,progress_date,title,created_at)
       VALUES ($1,$2,CURRENT_DATE,'本人跟进',NOW()),($3,$4,CURRENT_DATE,'他人跟进',NOW()),
              ($5,$2,CURRENT_DATE-1,'补录旧跟进',NOW())`,

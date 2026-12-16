@@ -46,6 +46,40 @@ async function choose(page, trigger, optionName) {
     await summary.waitFor();
     const heading = summary.getByRole("heading", { name: "CI 主申请人" });
     await heading.waitFor();
+    const settingsToggle = summary.getByText("订单设置与备注");
+    await settingsToggle.click();
+    const agent = summary.locator("#order-agent");
+    const save = summary.getByRole("button", { name: "保存", exact: true });
+    const signed = summary.locator("#order-signed");
+    const notes = summary.locator("#order-notes");
+    const initialDate = await signed.inputValue();
+    const initialNotes = await notes.inputValue();
+    const posts = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().includes("/api/orders/")) posts.push(request.postDataJSON());
+    });
+    const positions = () => summary.locator("#order-agent,#order-owner,#order-signed,#order-notes,button:has-text('保存')").evaluateAll(
+      (items) => items.map((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return [x, y, width, height];
+      }),
+    );
+    for (const [index, name] of ["公司直营", "CI 固定测试代理"].entries()) {
+      await choose(page, agent, name);
+      await signed.fill(index ? initialDate : "2020-01-02");
+      await notes.fill(index ? initialNotes : "合并保存测试");
+      assert.equal(posts.length, index);
+      const before = await positions();
+      await save.click();
+      await summary.getByText("代理 " + name, { exact: true }).waitFor();
+      await summary.getByText("已保存", { exact: true }).waitFor();
+      assert.equal(posts.length, index + 1);
+      assert.equal(posts[index].action, "updateSettings");
+      assert.equal(await save.isDisabled(), true);
+      assert.deepEqual(await positions(), before);
+    }
+    await settingsToggle.click();
+    console.log("PASS order agent can be changed and restored in settings");
     const account = page.getByRole("button", { name: "个人菜单" });
     const actions = page.getByRole("navigation", { name: "个人操作" });
     await account.hover();

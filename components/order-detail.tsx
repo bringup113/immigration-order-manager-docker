@@ -66,17 +66,8 @@ export function OrderDetail({ orderNo, initialTab = "workflow" }: { orderNo: str
   const [cashPage, setCashPage] = useState(1);
   const [cashDirection, setCashDirection] = useState<CashFilter>("");
   const {
-    orderNotes,
-    notesNotice,
-    signedAt,
-    signedDateNotice,
     closure,
     setClosure,
-    syncOrderDrafts,
-    changeOrderNotes,
-    changeSignedAt,
-    saveOrderNotes,
-    saveSignedAt,
     updateOrderStatus,
     openClosure,
     saveClosure,
@@ -108,7 +99,6 @@ export function OrderDetail({ orderNo, initialTab = "workflow" }: { orderNo: str
       if (controller.signal.aborted) return;
       setData(result);
       setLoadedTab(activeTab);
-      syncOrderDrafts(result.order);
       setSelectedApplicantId((current) =>
         result.applicants.some((item: Row) => item.id === current)
           ? current
@@ -134,7 +124,6 @@ export function OrderDetail({ orderNo, initialTab = "workflow" }: { orderNo: str
     cashPage,
     cashDirection,
     showVoidedCash,
-    syncOrderDrafts,
   ]);
   useEffect(() => {
     void load();
@@ -335,15 +324,8 @@ export function OrderDetail({ orderNo, initialTab = "workflow" }: { orderNo: str
       <OrderDetailHeader
         data={data}
         can={can}
-        signedAt={signedAt}
-        signedDateNotice={signedDateNotice}
-        orderNotes={orderNotes}
-        notesNotice={notesNotice}
-        changeSignedAt={changeSignedAt}
-        saveSignedAt={saveSignedAt}
-        changeOrderNotes={changeOrderNotes}
-        saveOrderNotes={saveOrderNotes}
-        assignOwner={(ownerUserId) => void run({ action: "assignOwner", ownerUserId })}
+        key={String(data.order.id)}
+        saveSettings={act}
         updateOrderStatus={updateOrderStatus}
         openProgress={openProgress}
         openCash={openCash}

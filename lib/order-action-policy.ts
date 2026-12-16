@@ -51,6 +51,8 @@ export const ORDER_ACTION_POLICIES = {
   status: { permission: "orders.write", label: "修改订单状态" },
   closeOrder: { permission: "orders.write", label: "正式结案" },
   reopenOrder: { permission: "orders.override", label: "重新开启订单" },
+  updateSettings: { permission: "orders.write", label: "修改订单设置与备注" },
+  updateAgent: { permission: "orders.write", label: "修改代理来源" },
   updateNotes: { permission: "orders.write", label: "修改订单备注" },
   updateSignedAt: { permission: "orders.write", label: "修改签订日期" },
   updateApplicant: {

@@ -228,17 +228,13 @@ test("orders derive contract value from receivable plans", () => {
     readFileSync("components/order-detail.tsx", "utf8"),
     readFileSync("components/order-detail-header.tsx", "utf8"),
   ].join("\n");
-  const lifecycle = readFileSync(
-    "hooks/use-order-lifecycle-actions.ts",
-    "utf8",
-  );
   const page = readFileSync("app/orders/[id]/page.tsx", "utf8");
   assert.doesNotMatch(schema, /contract_amount_minor/);
   assert.match(migration, /DROP COLUMN IF EXISTS contract_amount_minor/);
   assert.doesNotMatch(service, /contractAmount|contract_amount_minor/);
   assert.doesNotMatch(detail, /合同总额|contract_amount_minor|updateContract/);
   assert.match(detail, /useOrderLifecycleActions/);
-  assert.match(lifecycle, /action: "updateSignedAt"/);
+  assert.match(detail, /saveSettings=\{act\}/);
   assert.match(detail, /<h1[^>]*>\s*\{mainApplicant\}\s*<\/h1>/);
   assert.doesNotMatch(page, /title=\{id\}/);
 });

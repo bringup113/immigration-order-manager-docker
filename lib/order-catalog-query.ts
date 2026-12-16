@@ -7,11 +7,21 @@ export function readActiveCurrencies(db: AppDatabase) {
     FROM exchange_rates WHERE active=1 ORDER BY CASE WHEN currency='USD' THEN 0 ELSE 1 END,currency`).all();
 }
 
+function readActiveAgents(db: AppDatabase) {
+  return db
+    .prepare("SELECT id,name,system_managed FROM agents WHERE active=1 ORDER BY system_managed DESC,name")
+    .all();
+}
+
 export async function readOrderCatalogs(
   db: AppDatabase,
   user: ChatGPTUser,
   searchParams: URLSearchParams,
 ) {
+  if (searchParams.get("only") === "agents") {
+    const agents = await readActiveAgents(db);
+    return { ok: true as const, data: agents.results };
+  }
   const projectId = searchParams.get("projectId") || "";
   if (projectId) {
     const project = await db
@@ -61,11 +71,7 @@ export async function readOrderCatalogs(
   }
 
   const [agents, projects, channels, rates, owners] = await Promise.all([
-    db
-      .prepare(
-        "SELECT id,name,system_managed FROM agents WHERE active=1 ORDER BY system_managed DESC,name",
-      )
-      .all(),
+    readActiveAgents(db),
     db
       .prepare(
         `SELECT p.id,p.code,p.name,p.country,p.default_receivable_currency,p.provider_currency,p.revision_no,

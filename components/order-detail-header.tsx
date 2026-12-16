@@ -1,17 +1,15 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  CheckCircle2,
   ChevronDown,
   MessageSquarePlus,
-  RotateCcw,
 } from "lucide-react";
+import { useState } from "react";
+import { OrderSettings } from "@/components/order-settings";
 import type { OrderDetailData } from "@/components/order-detail-types";
 import { orderStatusLabel, type CashDirection } from "@/components/order-detail-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -19,20 +17,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   data: OrderDetailData;
   can: (permission: string) => boolean;
-  signedAt: string;
-  signedDateNotice: string;
-  orderNotes: string;
-  notesNotice: string;
-  changeSignedAt: (date: string) => void;
-  saveSignedAt: () => void;
-  changeOrderNotes: (notes: string) => void;
-  saveOrderNotes: () => void;
-  assignOwner: (id: string) => void;
+  saveSettings: (payload: unknown) => Promise<void>;
   updateOrderStatus: (status: string) => void;
   openProgress: () => void;
   openCash: (direction: CashDirection) => void;
@@ -43,15 +32,7 @@ type Props = {
 export function OrderDetailHeader({
   data,
   can,
-  signedAt,
-  signedDateNotice,
-  orderNotes,
-  notesNotice,
-  changeSignedAt,
-  saveSignedAt,
-  changeOrderNotes,
-  saveOrderNotes,
-  assignOwner,
+  saveSettings,
   updateOrderStatus,
   openProgress,
   openCash,
@@ -65,6 +46,7 @@ export function OrderDetailHeader({
   const status = String(order.status);
   const closed = status === "COMPLETED";
   const editable = can("orders.write");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <section aria-label="订单摘要" className="panel overflow-hidden">
@@ -120,7 +102,7 @@ export function OrderDetailHeader({
           )}
         </div>
       </div>
-      <details className="group border-t border-border">
+      <details className="group border-t border-border" onToggle={(event) => setSettingsOpen(event.currentTarget.open)}>
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 text-xs [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-48 flex-1 items-center gap-3 whitespace-nowrap text-muted-foreground">
             办理进度
@@ -135,71 +117,14 @@ export function OrderDetailHeader({
             订单设置与备注 <ChevronDown size={14} className="group-open:rotate-180" />
           </span>
         </summary>
-        <div className="space-y-4 border-t bg-muted/40 px-5 py-4">
-          <div className="flex flex-wrap items-end gap-4">
-            {can("orders.assign") && order.multiple_owners && (
-              <div className="grid gap-2">
-                <Label htmlFor="order-owner">负责人</Label>
-                <Select value={String(order.owner_user_id)} onValueChange={assignOwner}>
-                  <SelectTrigger id="order-owner" className="w-48 bg-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {data.assignableUsers.map((user) => (
-                      <SelectItem key={String(user.id)} value={String(user.id)}>
-                        {String(user.display_name)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="grid gap-2">
-              <Label htmlFor="order-signed">签约日期</Label>
-              <div className="flex gap-2">
-                <Input id="order-signed" type="date" className="bg-white" disabled={!editable}
-                  value={signedAt} onChange={(event) => changeSignedAt(event.target.value)} />
-                {editable && (
-                  <Button variant="outline" disabled={!signedAt || signedAt === String(order.signed_at || "")} onClick={saveSignedAt}>
-                    保存
-                  </Button>
-                )}
-              </div>
-            </div>
-            <p className="py-2 text-xs text-muted-foreground" role="status">
-              {signedDateNotice || "修改签约日期不会改变订单编号。"}
-            </p>
-            {!closed && editable && (
-              <Button className="sm:ml-auto" variant="outline" onClick={openClosure}>
-                <CheckCircle2 /> 正式结案
-              </Button>
-            )}
-            {closed && can("orders.override") && (
-              <Button className="sm:ml-auto" variant="outline" onClick={reopenClosedOrder}>
-                <RotateCcw /> 重新开启
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <Label htmlFor="order-notes">订单备注</Label>
-            <span role="status" className="text-xs text-emerald-700">{notesNotice}</span>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <Textarea
-              id="order-notes"
-              disabled={!editable}
-              value={orderNotes}
-              onChange={(event) => changeOrderNotes(event.target.value)}
-              placeholder="填写合同或办理注意事项"
-              className="min-h-16 min-w-48 flex-1 resize-y bg-white"
-            />
-            {editable && (
-              <Button variant="outline" disabled={orderNotes === String(order.notes || "")} onClick={saveOrderNotes}>
-                保存备注
-              </Button>
-            )}
-          </div>
-        </div>
+        <OrderSettings
+          data={data}
+          open={settingsOpen}
+          can={can}
+          onSave={saveSettings}
+          openClosure={openClosure}
+          reopenClosedOrder={reopenClosedOrder}
+        />
       </details>
     </section>
   );
