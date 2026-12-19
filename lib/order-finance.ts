@@ -160,16 +160,14 @@ export async function deleteOrderPlan(
         .first()
     : null;
   if (!existing) throw new DomainError("收付款计划不存在。", 404);
+  // Under the order lock, only voided history may lose its FK (ON DELETE SET NULL).
   const linked = await db
-    .prepare(
-      "SELECT COUNT(*) AS value FROM order_cash_entries WHERE order_plan_id=?",
-    )
+    .prepare("SELECT 1 FROM order_cash_entries WHERE order_plan_id=? AND status='ACTIVE' LIMIT 1")
     .bind(planId)
     .first();
-  if (Number(linked?.value ?? 0) > 0)
-    throw new DomainError(
-      "这条计划已有收付款历史，不能删除；仍可修改名称、金额和日期。",
-    );
+  if (linked) {
+    throw new DomainError("这条计划仍关联有效流水，不能删除。请先核对关联的收付款和退款记录。");
+  }
   await db.batch([
     db
       .prepare("DELETE FROM order_plans WHERE id=? AND order_id=?")
@@ -373,7 +371,10 @@ export async function restoreCashEntry(
   const now = nowIso();
   const result = await db
     .prepare(
-      "UPDATE order_cash_entries SET status='ACTIVE',void_reason=NULL,voided_at=NULL,voided_by=NULL,version=version+1,updated_at=? WHERE id=? AND order_id=? AND status='VOIDED'",
+      `UPDATE order_cash_entries SET status='ACTIVE',void_reason=NULL,voided_at=NULL,voided_by=NULL,
+        plan_currency=CASE WHEN order_plan_id IS NULL THEN NULL ELSE plan_currency END,
+        plan_amount_minor=CASE WHEN order_plan_id IS NULL THEN NULL ELSE plan_amount_minor END,
+        version=version+1,updated_at=? WHERE id=? AND order_id=? AND status='VOIDED'`,
     )
     .bind(now, entryId, orderId)
     .run();

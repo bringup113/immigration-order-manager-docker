@@ -142,6 +142,7 @@ export async function readOrderDetail(
       ? db
           .prepare(
             `SELECT e.*,e.rate_scaled/100000000.0 AS rate_per_usd,op.name AS plan_name,
+              (e.status='VOIDED' AND e.order_plan_id IS NULL AND e.plan_currency IS NOT NULL) AS plan_deleted,
               original.entry_date AS original_date,original.amount_minor AS original_minor,
               original.currency AS original_currency,refunds.refunded_base_minor,refunds.refunded_plan_minor,refunds.refund_count
             FROM order_cash_entries e LEFT JOIN order_plans op ON op.id=e.order_plan_id

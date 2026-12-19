@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { CheckCircle2, RotateCcw } from "lucide-react";
 import type { OrderDetailData } from "@/components/order-detail-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,15 +12,13 @@ type Props = {
   open: boolean;
   can: (permission: string) => boolean;
   onSave: (payload: unknown) => Promise<void>;
-  openClosure: () => void;
-  reopenClosedOrder: () => void;
+  saving: boolean;
 };
 
-export function OrderSettings({ data, open, can, onSave, openClosure, reopenClosedOrder }: Props) {
+export function OrderSettings({ data, open, can, onSave, saving }: Props) {
   const { order } = data;
   const editable = can("orders.write");
   const assignable = can("orders.assign") && Boolean(order.multiple_owners);
-  const closed = order.status === "COMPLETED";
   const agents = useApiPage<{ id: string; name: string }>("catalogs?only=agents", open && editable);
   const original = {
     agentId: String(order.agent_id),
@@ -30,7 +27,6 @@ export function OrderSettings({ data, open, can, onSave, openClosure, reopenClos
     notes: String(order.notes || ""),
   };
   const [draft, setDraft] = useState<Partial<typeof original>>({});
-  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const values = { ...original, ...draft };
@@ -50,7 +46,6 @@ export function OrderSettings({ data, open, can, onSave, openClosure, reopenClos
 
   async function save() {
     if (saving || !dirty || invalid) return;
-    setSaving(true);
     setError("");
     try {
       await onSave({ action: editable ? "updateSettings" : "assignOwner", ...draft });
@@ -59,14 +54,12 @@ export function OrderSettings({ data, open, can, onSave, openClosure, reopenClos
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "保存失败，请重试。");
       if (draft.agentId) void agents.reload();
-    } finally {
-      setSaving(false);
     }
   }
 
   return (
     <div className="space-y-4 border-t bg-muted/40 px-5 py-4">
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="@container flex flex-wrap items-end gap-x-4 gap-y-2">
         {editable && (
           <div className="grid gap-2">
             <Label htmlFor="order-agent">代理来源</Label>
@@ -103,35 +96,30 @@ export function OrderSettings({ data, open, can, onSave, openClosure, reopenClos
           <Input id="order-signed" type="date" className="w-48 bg-white" disabled={!editable || saving}
             value={values.signedAt} onChange={(event) => change("signedAt", event.target.value)} />
         </div>
-        <p className="py-2 text-xs text-muted-foreground">修改签约日期不会改变订单编号。</p>
-        {!closed && editable && (
-          <Button className="sm:ml-auto" variant="outline" onClick={openClosure} disabled={saving}>
-            <CheckCircle2 /> 正式结案
-          </Button>
-        )}
-        {closed && can("orders.override") && (
-          <Button className="sm:ml-auto" variant="outline" onClick={reopenClosedOrder} disabled={saving}>
-            <RotateCcw /> 重新开启
-          </Button>
+        <p className="order-last basis-full text-xs text-muted-foreground @min-[52rem]:order-none @min-[52rem]:flex-1 @min-[52rem]:py-2">修改签约日期不会改变订单编号。</p>
+        {(editable || assignable) && (
+          <div className="ml-auto grid gap-2">
+            <span role="status" className="h-3 text-center text-xs leading-none text-emerald-700">
+              {notice}
+            </span>
+            <Button className="w-24" disabled={saving || !dirty || invalid} onClick={save}>
+              {saving ? "保存中…" : "保存"}
+            </Button>
+          </div>
         )}
       </div>
+      {(error || agents.error) && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-destructive">
+          {error || agents.error}
+          {agents.error && <Button variant="outline" onClick={agents.reload}>重试加载代理</Button>}
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="order-notes">订单备注</Label>
         <Textarea id="order-notes" disabled={!editable || saving} value={values.notes}
           onChange={(event) => change("notes", event.target.value)}
           placeholder="填写合同或办理注意事项" className="h-16 resize-y bg-white" />
       </div>
-      {(editable || assignable) && (
-        <div className="flex items-center justify-end gap-3">
-          {agents.error && <Button variant="outline" onClick={agents.reload}>重试加载代理</Button>}
-          <span role="status" className={error || agents.error ? "text-xs text-destructive" : "text-xs text-emerald-700"}>
-            {error || agents.error || notice}
-          </span>
-          <Button className="w-24" disabled={saving || !dirty || invalid} onClick={save}>
-            {saving ? "保存中…" : "保存"}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

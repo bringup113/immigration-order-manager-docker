@@ -531,12 +531,65 @@ test("mobile cash writes keep original-currency allocation, permissions, bounds,
       assert.equal(allocated(), 29000000);
       assert.equal(detail[total], before + 3700000);
       await submit({ ...restore, action: "voidCashEntry" }, 200);
-      cashIds.push((await submit({ ...agreed, amount: "10000", planAmount: "300000" }, 201)).id);
+      const firstRefund = (await submit({ ...agreed, amount: "10000", planAmount: "300000" }, 201)).id;
+      cashIds.push(firstRefund);
       await submit({ ...restore, confirmAllocation: true }, 400);
       assert.equal(allocated(), 15000000);
-      cashIds.push((await submit({ ...usd, sourceId, amount: "47000" }, 201)).id);
+      const finalRefund = (await submit({ ...usd, sourceId, amount: "47000" }, 201)).id;
+      cashIds.push(finalRefund);
       assert.equal(allocated(), 0);
       assert.equal(detail[total], before);
+
+      // A zero net balance still has active history. Only voiding all entries unlocks deletion.
+      const remove = { action: "deletePlan", planId };
+      const change = (action, entryId) => ({ action, entryId, reason: "测试录错订单" });
+      assert.match((await submit(remove, 400)).error, /有效流水/);
+      for (const id of [firstRefund, finalRefund]) await submit(change("voidCashEntry", id), 200);
+      await submit(remove, 400);
+      await submit(change("voidCashEntry", sourceId), 200);
+      await submit(remove, 200);
+      assert.ok(!detail.plans.some((plan) => plan.id === planId));
+      const getCash = (id) => detail.cashEntries.find((entry) => entry.id === id);
+      for (const id of [sourceId, entryId, firstRefund, finalRefund]) {
+        assert.equal(getCash(id).status, "VOIDED");
+        assert.equal(getCash(id).order_plan_id, null);
+        assert.equal(getCash(id).plan_deleted, true);
+      }
+      assert.equal(Number(getCash(sourceId).plan_amount_minor), 45000000);
+      assert.equal(detail[total], before);
+      await submit(change("restoreCashEntry", firstRefund), 404);
+      for (const id of [sourceId, firstRefund, finalRefund]) {
+        await submit(change("restoreCashEntry", id), 200);
+        assert.equal(getCash(id).status, "ACTIVE");
+        assert.equal(getCash(id).order_plan_id, null);
+        assert.equal(getCash(id).plan_currency, null);
+        assert.equal(getCash(id).plan_amount_minor, null);
+        assert.equal(getCash(id).plan_deleted, false);
+        if (id === sourceId) assert.equal(detail[total], before + 5700000);
+      }
+      assert.equal(detail[total], before);
+      await submit(change("restoreCashEntry", entryId), 400);
+    }
+    for (const direction of ["RECEIPT", "PAYMENT"]) {
+      const planType = direction === "RECEIPT" ? "RECEIVABLE" : "PAYABLE";
+      const name = "错录测试-" + direction;
+      await submit({ action: "plan", planType, name, amount: "3000", currency: "USD" }, 200);
+      const planId = detail.plans.find((plan) => plan.name === name).id;
+      const id = (await submit({
+        ...receipt, direction, orderPlanId: planId, currency: "MYR", amount: "12000", baseAmount: "3000", ratePerUsd: "4",
+      }, 201)).id;
+      cashIds.push(id);
+      await submit({ action: "voidCashEntry", entryId: id, reason: "录错订单" }, 200);
+      const totals = () => [detail.receivedBaseMinor, detail.paidBaseMinor];
+      const beforeDelete = totals();
+      await submit({ action: "deletePlan", planId }, 200);
+      assert.deepEqual(totals(), beforeDelete);
+      assert.ok(!detail.plans.some((plan) => plan.id === planId));
+      const history = detail.cashEntries.find((entry) => entry.id === id);
+      assert.equal(history.status, "VOIDED");
+      assert.equal(history.void_reason, "录错订单");
+      assert.equal(history.plan_deleted, true);
+      assert.equal(Number(history.base_amount_minor), 300000);
     }
     const unlinkedId = (await submit({ ...receipt, orderPlanId: "" }, 201)).id;
     cashIds.push(unlinkedId);

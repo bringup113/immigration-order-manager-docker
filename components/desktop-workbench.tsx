@@ -13,8 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrderMutation } from "@/hooks/use-order-mutation";
-import { formatMoney } from "@/lib/amount";
-import type { DashboardSummary, ReminderOrderGroup } from "@/lib/dashboard-contracts";
+import { BusinessSummary } from "@/components/business-summary";
+import type { ReminderOrderGroup } from "@/lib/dashboard-contracts";
 import type { ReminderRange } from "@/lib/dashboard-query";
 import { orderDetailHref } from "@/lib/order-navigation";
 import { useDashboardData, useDashboardRange } from "@/lib/use-dashboard-data";
@@ -93,34 +93,6 @@ function QuickFollowUp({ group, blocked, reload }: {
       </DialogContent>
     </Dialog>
   </>;
-}
-
-function FinanceSummary({ summary }: { summary: DashboardSummary }) {
-  const peak = Math.max(1, ...summary.trend.flatMap((item) => [Math.abs(Number(item.income_minor)), Math.abs(Number(item.expense_minor))]));
-  return <article className="panel p-4">
-    <div className="flex items-center justify-between gap-2"><h2 className="section-title">收支概况</h2><span className="text-xs text-muted-foreground">USD</span></div>
-    <dl className="mt-3 grid grid-cols-2 gap-2">
-      {([["待收款", summary.receivableMinor], ["待付款", summary.payableMinor]] as const).map(([name, value]) => <div className="rounded-xl bg-muted p-3" key={name}>
-        <dt className="text-xs text-muted-foreground">{name}</dt>
-        <dd className="mt-1 text-sm font-semibold tabular-nums sm:text-base">{formatMoney("USD", value)}</dd>
-      </div>)}
-    </dl>
-    <details className="mt-3 border-t border-border pt-3">
-      <summary className="cursor-pointer text-xs font-semibold text-primary">近 6 个月收支趋势</summary>
-      {summary.trend.length ? <div className="mt-3 grid gap-3">
-        {summary.trend.map(({ month, income_minor, expense_minor }) => <div key={month} className="text-[11px] text-muted-foreground">
-          <p>{month} · 净收 {formatMoney("USD", income_minor)} · 净付 {formatMoney("USD", expense_minor)}</p>
-          <div className="mt-1 space-y-1" aria-hidden="true">
-            {[income_minor, expense_minor].map((value, index) => (
-              <div key={index}
-                className={`h-1 rounded ${value < 0 ? "bg-rose-400" : index === 0 ? "bg-primary/70" : "bg-indigo-200"}`}
-                style={{ width: (Math.abs(Number(value)) / peak) * 100 + "%" }} />
-            ))}
-          </div>
-        </div>)}
-      </div> : <p className="mt-2 text-xs text-muted-foreground">暂无实际收付款。</p>}
-    </details>
-  </article>;
 }
 
 export function DesktopWorkbench() {
@@ -229,7 +201,7 @@ export function DesktopWorkbench() {
             {summary?.access.ordersWrite && selected.order_version != null && <QuickFollowUp key={selected.order_no} group={selected} blocked={loading || Boolean(error)} reload={refresh} />}
           </div>
         </article>}
-        {summary?.access.finance && <FinanceSummary summary={summary} />}
+        {summary && (summary.access.orders || summary.access.finance) && <BusinessSummary summary={summary} />}
       </aside>
     </div>
   </AppShell>;

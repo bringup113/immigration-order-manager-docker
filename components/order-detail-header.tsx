@@ -1,8 +1,10 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
   ChevronDown,
   MessageSquarePlus,
+  RotateCcw,
 } from "lucide-react";
 import { useState } from "react";
 import { OrderSettings } from "@/components/order-settings";
@@ -48,10 +50,21 @@ export function OrderDetailHeader({
   const editable = can("orders.write");
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(payload: unknown) {
+    setSaving(true);
+    try {
+      await saveSettings(payload);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <section aria-label="订单摘要" className="panel overflow-hidden">
-      <div className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight wrap-anywhere">
               {mainApplicant}
@@ -84,7 +97,7 @@ export function OrderDetailHeader({
             {order.multiple_owners && <span>负责人 {String(order.owner_name)}</span>}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div role="group" aria-label="订单操作" className="flex max-w-full flex-wrap gap-2">
           {can("finance.write") && (
             <>
               <Button variant="outline" onClick={() => openCash("RECEIPT")}>
@@ -94,6 +107,16 @@ export function OrderDetailHeader({
                 <ArrowUpRight /> 登记付款
               </Button>
             </>
+          )}
+          {!closed && editable && (
+            <Button variant="outline" onClick={openClosure} disabled={saving}>
+              <CheckCircle2 /> 正式结案
+            </Button>
+          )}
+          {closed && can("orders.override") && (
+            <Button variant="outline" onClick={reopenClosedOrder} disabled={saving}>
+              <RotateCcw /> 重新开启
+            </Button>
           )}
           {editable && (
             <Button onClick={openProgress}>
@@ -121,9 +144,8 @@ export function OrderDetailHeader({
           data={data}
           open={settingsOpen}
           can={can}
-          onSave={saveSettings}
-          openClosure={openClosure}
-          reopenClosedOrder={reopenClosedOrder}
+          onSave={handleSave}
+          saving={saving}
         />
       </details>
     </section>

@@ -46,12 +46,19 @@ async function choose(page, trigger, optionName) {
     await summary.waitFor();
     const heading = summary.getByRole("heading", { name: "CI 主申请人" });
     await heading.waitFor();
+    const orderActions = summary.getByRole("group", { name: "订单操作" });
+    const closeOrder = orderActions.getByRole("button", { name: "正式结案" });
+    assert.ok(await closeOrder.isVisible());
     const settingsToggle = summary.getByText("订单设置与备注");
     await settingsToggle.click();
     const agent = summary.locator("#order-agent");
     const save = summary.getByRole("button", { name: "保存", exact: true });
     const signed = summary.locator("#order-signed");
     const notes = summary.locator("#order-notes");
+    const saveBox = await save.boundingBox();
+    const notesBox = await notes.boundingBox();
+    assert.ok(saveBox.y + saveBox.height < notesBox.y);
+    assert.ok(Math.abs(saveBox.x + saveBox.width - notesBox.x - notesBox.width) < 1);
     const initialDate = await signed.inputValue();
     const initialNotes = await notes.inputValue();
     const posts = [];
@@ -96,6 +103,10 @@ async function choose(page, trigger, optionName) {
     const view = page.viewportSize();
     for (const width of [1080, 1520]) {
       await page.setViewportSize({ width, height: view.height });
+      const closeBox = await closeOrder.boundingBox();
+      const followBox = await orderActions.getByRole("button", { name: "记录跟进" }).boundingBox();
+      assert.equal(closeBox.y, followBox.y);
+      assert.ok(followBox.x + followBox.width <= width);
       const track = await bar.boundingBox();
       const settings = await summary.getByText("订单设置与备注").boundingBox();
       const gap = settings.x - (track.x + track.width);

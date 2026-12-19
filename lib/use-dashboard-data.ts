@@ -70,6 +70,11 @@ export function useDashboardData(
           setSummary({
             recentFollowUps: data.recentFollowUps,
             activeOrders: data.activeOrders,
+            totalOrders: data.totalOrders,
+            effectiveOrders: data.effectiveOrders,
+            expectedProfitMinor: data.expectedProfitMinor,
+            receiptsMinor: data.receiptsMinor,
+            paymentsMinor: data.paymentsMinor,
             receivableMinor: data.receivableMinor,
             payableMinor: data.payableMinor,
             balanceMinor: data.balanceMinor,

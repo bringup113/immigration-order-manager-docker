@@ -37,6 +37,11 @@ export type Dashboard = {
     title: string;
   }[];
   activeOrders: number;
+  totalOrders: number;
+  effectiveOrders: number;
+  expectedProfitMinor: number;
+  receiptsMinor: number;
+  paymentsMinor: number;
   receivableMinor: number;
   payableMinor: number;
   balanceMinor: number;
@@ -58,5 +63,7 @@ export type Dashboard = {
 
 export type DashboardSummary = Pick<
   Dashboard,
-  "recentFollowUps" | "activeOrders" | "receivableMinor" | "payableMinor" | "balanceMinor" | "trend" | "access"
+  "recentFollowUps" | "activeOrders"
+  | "totalOrders" | "effectiveOrders" | "expectedProfitMinor" | "receiptsMinor" | "paymentsMinor"
+  | "receivableMinor" | "payableMinor" | "balanceMinor" | "trend" | "access"
 >;

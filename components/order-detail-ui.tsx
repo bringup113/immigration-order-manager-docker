@@ -166,10 +166,10 @@ function CashEntryTable({
                 </td>
                 <td>{formatMoney("USD", row.base_amount_minor)}</td>
                 <td>
-                  {String(row.plan_name || "未关联计划")}
+                  {row.plan_deleted ? "原计划已删除" : String(row.plan_name || "未关联计划")}
                   {row.plan_amount_minor != null && (
                     <p className="mt-1 text-xs text-slate-400">
-                      计入{" "}
+                      {voided ? "原计入 " : "计入 "}
                       {formatMoney(
                         String(row.plan_currency),
                         row.plan_amount_minor,

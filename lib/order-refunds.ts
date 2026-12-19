@@ -104,11 +104,13 @@ export async function checkCashChange(db: AppDatabase, orderId: string, id: stri
 
   const original = await originalWithBalance(db, orderId, String(row.refund_of_id));
   if (original.direction !== row.direction || original.order_plan_id !== row.order_plan_id ||
-    original.plan_currency !== row.plan_currency || String(original.entry_date) > String(row.entry_date)) {
+    (row.order_plan_id != null && original.plan_currency !== row.plan_currency) ||
+    String(original.entry_date) > String(row.entry_date)) {
     throw new DomainError("原流水或退款余额已变化，请按当前余额重新登记退款。");
   }
   const expected = refundPlanMinor(-Number(row.base_amount_minor), original);
-  const saved = row.plan_amount_minor == null ? null : -Number(row.plan_amount_minor);
+  // Once the plan is deleted, the voided allocation is historical only.
+  const saved = row.order_plan_id == null || row.plan_amount_minor == null ? null : -Number(row.plan_amount_minor);
   checkPlanLimit(saved, original);
   if (saved !== expected && !confirmAllocation) {
     const currency = String(original.plan_currency);

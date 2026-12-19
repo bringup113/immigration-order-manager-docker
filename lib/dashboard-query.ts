@@ -49,7 +49,10 @@ export async function readDashboard(
       canReadOrders && includeSummary
         ? db
             .prepare(
-              `SELECT COUNT(*) AS value FROM orders o WHERE o.status IN ('ACTIVE','PAUSED') AND ${orderScope.sql}`,
+              `SELECT COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE o.status IN ('ACTIVE','PAUSED')) AS active,
+                COUNT(*) FILTER (WHERE o.status IN ('ACTIVE','PAUSED','COMPLETED')) AS effective
+              FROM orders o WHERE ${orderScope.sql}`,
             )
             .bind(...orderScope.values)
             .first()
@@ -59,18 +62,19 @@ export async function readDashboard(
             .prepare(
               `WITH plans AS MATERIALIZED (
       SELECT op.id,op.plan_type,op.planned_amount_minor,op.planned_base_minor FROM order_plans op JOIN orders o ON o.id=op.order_id
-      WHERE o.status IN ('DRAFT','ACTIVE','PAUSED') AND ${orderScope.sql}
+      WHERE o.status IN ('ACTIVE','PAUSED','COMPLETED') AND ${orderScope.sql}
     ), allocations AS (
       SELECT e.order_plan_id,e.direction,SUM(e.plan_amount_minor) AS total FROM order_cash_entries e JOIN plans p ON p.id=e.order_plan_id
       WHERE e.status='ACTIVE' GROUP BY e.order_plan_id,e.direction
     ), remaining AS (
-      SELECT p.plan_type,ROUND(
+      SELECT p.plan_type,p.planned_base_minor,ROUND(
         GREATEST(0,p.planned_amount_minor-COALESCE(a.total,0))::numeric
         * p.planned_base_minor / NULLIF(p.planned_amount_minor,0)
       ) AS base_minor
       FROM plans p LEFT JOIN allocations a ON a.order_plan_id=p.id AND a.direction=CASE p.plan_type WHEN 'RECEIVABLE' THEN 'RECEIPT' ELSE 'PAYMENT' END
     ) SELECT COALESCE(SUM(base_minor) FILTER(WHERE plan_type='RECEIVABLE'),0) AS receivable,
-      COALESCE(SUM(base_minor) FILTER(WHERE plan_type='PAYABLE'),0) AS payable
+      COALESCE(SUM(base_minor) FILTER(WHERE plan_type='PAYABLE'),0) AS payable,
+      COALESCE(SUM(CASE WHEN plan_type='RECEIVABLE' THEN planned_base_minor ELSE -planned_base_minor END),0) AS expected_profit
       FROM remaining`,
             )
             .bind(...orderScope.values)
@@ -79,7 +83,10 @@ export async function readDashboard(
       canReadFinance && !mobileSurface && includeSummary
         ? db
             .prepare(
-              `SELECT COALESCE(SUM(CASE WHEN e.direction='RECEIPT' THEN e.base_amount_minor ELSE -e.base_amount_minor END),0) AS value FROM order_cash_entries e JOIN orders o ON o.id=e.order_id WHERE e.status='ACTIVE' AND ${orderScope.sql}`,
+              `SELECT COALESCE(SUM(e.base_amount_minor) FILTER (WHERE e.direction='RECEIPT'),0) AS receipts,
+                COALESCE(SUM(e.base_amount_minor) FILTER (WHERE e.direction='PAYMENT'),0) AS payments
+              FROM order_cash_entries e JOIN orders o ON o.id=e.order_id
+              WHERE e.status='ACTIVE' AND ${orderScope.sql}`,
             )
             .bind(...orderScope.values)
             .first()
@@ -127,6 +134,9 @@ export async function readDashboard(
         : Promise.resolve(null),
     ]);
 
+  // Refunds carry a negative base amount in the original direction.
+  const receiptsMinor = Number(balance?.receipts ?? 0);
+  const paymentsMinor = Number(balance?.payments ?? 0);
   const allowedReminders = reminders.results.filter((row) => {
     const type = String(row.reminder_type);
     if (type === "TASK") return canReadTasks;
@@ -135,10 +145,15 @@ export async function readDashboard(
 
   return {
     ...(recentFollowUps ? { recentFollowUps: recentFollowUps.results } : {}),
-    activeOrders: Number(orders?.value ?? 0),
+    activeOrders: Number(orders?.active ?? 0),
+    totalOrders: Number(orders?.total ?? 0),
+    effectiveOrders: Number(orders?.effective ?? 0),
+    expectedProfitMinor: Number(outstanding?.expected_profit ?? 0),
+    receiptsMinor,
+    paymentsMinor,
     receivableMinor: Math.round(Number(outstanding?.receivable ?? 0)),
     payableMinor: Math.round(Number(outstanding?.payable ?? 0)),
-    balanceMinor: Math.round(Number(balance?.value ?? 0)),
+    balanceMinor: receiptsMinor - paymentsMinor,
     reminders: allowedReminders.slice(0, reminderPageSize),
     ...(groupedReminders ? {
       reminderGroups: groupedReminders.groups,

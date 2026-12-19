@@ -18,6 +18,9 @@ function dashboard(range, summary, revised = false) {
   };
   return {
     activeOrders: summary ? (revised ? 34 : 12) : 0,
+    totalOrders: summary ? 36 : 0, effectiveOrders: summary ? 30 : 0,
+    receiptsMinor: summary ? 258024 : 0, paymentsMinor: summary ? 200000 : 0,
+    expectedProfitMinor: summary ? 65000 : 0,
     receivableMinor: summary ? 123456 : 0, payableMinor: summary ? 65432 : 0,
     balanceMinor: summary ? 58024 : 0, trend: [], reminders: [],
     reminderGroups: [{ order_no: item.order_no, project_name: item.project_name, main_applicant: item.main_applicant, reminder_count: 1, reminders: [item] }],
@@ -58,6 +61,12 @@ function dashboard(range, summary, revised = false) {
       await region.getByText("范围样本 today", { exact: true }).waitFor();
       assert.equal(calls[0].get("summary"), "1");
       if (surface === "mobile") await page.getByText("订单概况", { exact: true }).click();
+      if (surface === "desktop") {
+        const overview = page.getByRole("article", { name: "经营概况" });
+        for (const value of ["30", "36", "580.24", "650.00", "2,580.24", "2,000.00", "1,234.56", "654.32"]) {
+          assert.ok(await overview.getByText(value, { exact: true }).isVisible());
+        }
+      }
       const outside = () => page.locator("main").evaluate(element => {
         const copy = element.cloneNode(true);
         copy.querySelector("#reminders")?.remove();

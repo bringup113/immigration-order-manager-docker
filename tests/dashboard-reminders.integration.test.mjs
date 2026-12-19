@@ -113,3 +113,38 @@ test("dashboard groups active orders, current steps and secondary tasks consiste
     assert.equal(Number(outstanding.payable), 10000);
   } finally { await db.end(); }
 });
+
+test("overview separates effective plans from net cash across all order states", { skip: !databaseUrl }, async () => {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  try {
+    await db.query(`
+      CREATE TEMP TABLE orders(id text, status text, owner_user_id text);
+      CREATE TEMP TABLE order_plans(id text, order_id text, plan_type text, planned_amount_minor bigint, planned_base_minor bigint);
+      CREATE TEMP TABLE order_cash_entries(order_id text, order_plan_id text, status text, direction text, plan_amount_minor bigint, base_amount_minor bigint);
+      INSERT INTO orders VALUES ('a','ACTIVE','me'), ('p','PAUSED','me'), ('c','COMPLETED','me'),
+        ('d','DRAFT','me'), ('x','CANCELLED','me'), ('r','REFUNDED','me'), ('other','ACTIVE','other');
+      INSERT INTO order_plans SELECT id,id,'RECEIVABLE',8000,1000 FROM orders;
+      INSERT INTO order_plans VALUES ('bill','c','PAYABLE',2000,2000);
+      INSERT INTO order_cash_entries VALUES
+        ('c','c','ACTIVE','RECEIPT',8000,980), ('c','c','ACTIVE','RECEIPT',-1600,-195),
+        ('c','bill','ACTIVE','PAYMENT',2000,2000), ('c','bill','ACTIVE','PAYMENT',-500,-500),
+        ('c','bill','VOID','PAYMENT',500,500), ('x',NULL,'ACTIVE','PAYMENT',NULL,400),
+        ('r',NULL,'ACTIVE','RECEIPT',NULL,200), ('r',NULL,'ACTIVE','RECEIPT',NULL,-200),
+        ('d',NULL,'ACTIVE','RECEIPT',NULL,100), ('other','other','ACTIVE','RECEIPT',8000,1000);
+    `);
+    const source = readFileSync(new URL("../lib/dashboard-query.ts", import.meta.url), "utf8");
+    const query = async (start, owner = "me") => {
+      const sql = source.split("`" + start)[1].split("`")[0];
+      const result = await db.query((start + sql).replaceAll("${orderScope.sql}", "o.owner_user_id=$1"), [owner]);
+      return Object.fromEntries(Object.entries(result.rows[0]).map(([k, v]) => [k, Number(v)]));
+    };
+    assert.deepEqual(await query("SELECT COUNT(*) AS total,"), { total: 6, active: 2, effective: 3 });
+    assert.deepEqual(await query("WITH plans AS MATERIALIZED"), { receivable: 2200, payable: 500, expected_profit: 1000 });
+    const cash = "SELECT COALESCE(SUM(e.base_amount_minor)";
+    assert.deepEqual(await query(cash), { receipts: 885, payments: 1900 });
+    assert.deepEqual(await query(cash, "none"), { receipts: 0, payments: 0 });
+  } finally {
+    await db.end();
+  }
+});

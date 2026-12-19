@@ -134,7 +134,7 @@ export function useOrderFinanceActions({
   function removePlan(row: Row) {
     askConfirmation({
       title: "删除收付款计划",
-      description: `确定删除“${String(row.name)}”吗？删除后无法恢复。`,
+      description: `确定删除“${String(row.name)}”吗？计划删除后无法恢复。已作废的流水会保留，恢复时不再关联此计划。`,
       confirmLabel: "确认删除",
       pendingLabel: "正在删除…",
       onConfirm: async () => {
@@ -159,9 +159,14 @@ export function useOrderFinanceActions({
   }
 
   function restoreCash(row: Row) {
+    const effect = row.plan_deleted
+      ? "原计划已删除。恢复后将作为未关联计划的流水计入实际收支和利润。"
+      : row.order_plan_id
+        ? "恢复后会重新计入原计划、实际收支和利润。"
+        : "恢复后会重新计入实际收支和利润，不关联计划。";
     askConfirmation({
       title: row.refund_of_id ? "恢复退款记录" : "恢复收付款记录",
-      description: `确定恢复“${String(row.description)}”吗？恢复后会重新计入订单计划和利润。`,
+      description: `确定恢复“${String(row.description)}”吗？${effect}`,
       confirmLabel: "确认恢复",
       pendingLabel: "正在恢复…",
       destructive: false,
